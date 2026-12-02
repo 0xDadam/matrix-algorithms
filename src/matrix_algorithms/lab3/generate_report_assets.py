@@ -16,11 +16,20 @@ from PIL import Image
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_IMAGE = PROJECT_ROOT / "resources" / "zdjecie_macierz2.png"
 DEFAULT_OUTPUT_DIR = Path(__file__).resolve().parent / "generated"
-CHANNELS = (("R", 0), ("G", 1), ("B", 2))
+CHANNELS = (("H", 0), ("S", 1), ("V", 2))
 IMAGE_SIZE = 512
 
 
-def load_rgb_bitmap(path: Path) -> NDArray[np.uint8]:
+def convert_rgb_to_hsv(
+    rgb_pixels: NDArray[np.uint8],
+) -> NDArray[np.uint8]:
+    rgb_image = Image.fromarray(rgb_pixels)
+    return np.asarray(rgb_image.convert("HSV"), dtype=np.uint8).copy()
+
+
+def load_rgb_and_hsv_bitmap(
+    path: Path,
+) -> tuple[NDArray[np.uint8], NDArray[np.uint8]]:
     with Image.open(path) as image:
         rgb_image = image.convert("RGB")
         if rgb_image.size != (IMAGE_SIZE, IMAGE_SIZE):
@@ -28,20 +37,32 @@ def load_rgb_bitmap(path: Path) -> NDArray[np.uint8]:
                 f"Obraz musi mieć rozmiar {IMAGE_SIZE} x {IMAGE_SIZE}, "
                 f"otrzymano {rgb_image.width} x {rgb_image.height}."
             )
-        return np.asarray(rgb_image, dtype=np.uint8)
+        rgb_pixels = np.asarray(rgb_image, dtype=np.uint8).copy()
+        hsv_pixels = convert_rgb_to_hsv(rgb_pixels)
+        return rgb_pixels, hsv_pixels
 
 
 def save_channel_images(
-    pixels: NDArray[np.uint8],
+    hsv_pixels: NDArray[np.uint8],
     output_dir: Path,
 ) -> None:
     for channel, index in CHANNELS:
-        Image.fromarray(pixels[:, :, index]).save(
-            output_dir / f"channel_{channel}_gray.png"
-        )
-        isolated = np.zeros_like(pixels)
-        isolated[:, :, index] = pixels[:, :, index]
-        Image.fromarray(isolated).save(output_dir / f"channel_{channel}.png")
+        values = hsv_pixels[:, :, index]
+        Image.fromarray(values).save(output_dir / f"channel_{channel}_gray.png")
+
+        if channel == "H":
+            hue_view = np.empty_like(hsv_pixels)
+            hue_view[:, :, 0] = values
+            hue_view[:, :, 1] = hsv_pixels[:, :, 1]
+            hue_view[:, :, 2] = 255
+            hue_image = Image.frombytes(
+                "HSV",
+                (hue_view.shape[1], hue_view.shape[0]),
+                hue_view.tobytes(),
+            )
+            hue_image.convert("RGB").save(output_dir / "channel_H.png")
+        else:
+            Image.fromarray(values).save(output_dir / f"channel_{channel}.png")
 
 
 def save_singular_value_plots(
@@ -102,14 +123,14 @@ def save_singular_value_plots(
 
 
 def generate_assets(image_path: Path, output_dir: Path) -> None:
-    pixels = load_rgb_bitmap(image_path)
+    rgb_pixels, hsv_pixels = load_rgb_and_hsv_bitmap(image_path)
     output_dir.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(pixels).save(output_dir / "original_rgb.png")
-    save_channel_images(pixels, output_dir)
-    spectra = save_singular_value_plots(pixels, output_dir)
+    Image.fromarray(rgb_pixels).save(output_dir / "original_rgb.png")
+    save_channel_images(hsv_pixels, output_dir)
+    spectra = save_singular_value_plots(hsv_pixels, output_dir)
 
     print(f"Obraz: {image_path}")
-    print(f"Wymiary: {pixels.shape[1]} x {pixels.shape[0]}, zakres: [0, 255]")
+    print(f"Wymiary: {hsv_pixels.shape[1]} x {hsv_pixels.shape[0]}, HSV: [0, 255]")
     print("Channel | sigma_1 | sigma_256 | sigma_512")
     for channel, _ in CHANNELS:
         values = spectra[channel]
@@ -122,7 +143,7 @@ def generate_assets(image_path: Path, output_dir: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Przygotowuje kanały RGB i wykresy widm osobliwych."
+        description="Przygotowuje kanały HSV i wykresy widm osobliwych."
     )
     parser.add_argument("--image", type=Path, default=DEFAULT_IMAGE)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)

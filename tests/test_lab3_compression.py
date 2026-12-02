@@ -2,6 +2,7 @@ import numpy as np
 import pytest
 
 from src.matrix_algorithms.lab3.compression import compress
+from src.matrix_algorithms.lab3.generate_report_assets import convert_rgb_to_hsv
 
 
 def test_compress_stores_rank_one_matrix_as_one_leaf() -> None:
@@ -39,3 +40,20 @@ def test_compress_rejects_invalid_input(
 ) -> None:
     with pytest.raises(ValueError):
         compress(matrix, rank, delta)
+
+
+def test_rgb_to_hsv_converts_primary_colors_and_neutral_gray() -> None:
+    rgb = np.array(
+        [
+            [[255, 0, 0], [0, 255, 0]],
+            [[0, 0, 255], [100, 100, 100]],
+        ],
+        dtype=np.uint8,
+    )
+
+    hsv = convert_rgb_to_hsv(rgb)
+
+    assert hsv.tolist() == [
+        [[0, 255, 255], [85, 255, 255]],
+        [[170, 255, 255], [0, 0, 100]],
+    ]

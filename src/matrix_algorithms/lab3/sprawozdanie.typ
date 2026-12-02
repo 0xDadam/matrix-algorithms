@@ -27,57 +27,60 @@ liście przechowują czynniki aproksymacji niskiego rzędu, a węzły
 wewnętrzne odpowiadają podziałowi bloku na cztery kwadranty.
 
 W tej części raportu opisano algorytm, implementację, wejściowy obraz
-i widma osobliwe jego kanałów RGB. Wizualizacje drzewa, porównanie
+i widma osobliwe jego kanałów H, S i V. Wizualizacje drzewa, porównanie
 wariantów parametrów oraz eksperymenty kompresji należą do kolejnej części.
 
 = Obraz i macierze kanałów
 
 Jako dane wejściowe wykorzystano obraz `resources/zdjecie_macierz2.png`.
 Obraz ma rozmiar $512 times 512$ pikseli, a więc $N=2^9$. Wejściowy plik
-zawiera kanał alfa o stałej wartości $255$; został przekształcony do RGB,
-bez zmiany jego trzech kanałów barwnych. Każdy kanał jest macierzą
-$512 times 512$ o wartościach całkowitych z przedziału $[0,255]$.
+zawiera kanał alfa o stałej wartości $255$. Zachowano oryginał RGB,
+a do analizy obraz przekształcono z RGB do HSV. Kanały H, S i V są
+macierzami $512 times 512$ zapisanymi w 8-bitowym zakresie $[0,255]$.
+W kanale H ten zakres koduje cykliczną barwę, natomiast S i V oznaczają
+odpowiednio nasycenie i jasność.
 
 #figure(
   image("generated/original_rgb.png", width: 72%),
-  caption: [Oryginalny obraz RGB użyty w doświadczeniu.],
+  caption: [Oryginalny obraz RGB przed konwersją do HSV.],
 )
 
 #figure(
   grid(
     columns: (1fr, 1fr, 1fr),
     gutter: 8pt,
-    image("generated/channel_R.png", width: 100%),
-    image("generated/channel_G.png", width: 100%),
-    image("generated/channel_B.png", width: 100%),
+    image("generated/channel_H.png", width: 100%),
+    image("generated/channel_S.png", width: 100%),
+    image("generated/channel_V.png", width: 100%),
   ),
-  caption: [Kanały R, G i B wyizolowane w odpowiadających im kolorach.],
+  caption: [Wizualizacje kanałów H, S i V.],
 )
 
-Powyższe obrazy pokazują wkład każdego kanału osobno: w obrazie R
-pozostałe składowe koloru są ustawione na zero, analogicznie dla G i B.
-Wartości macierzy kanałów nie są modyfikowane; ich bezpośrednie,
-monochromatyczne wizualizacje zapisano jako `channel_R_gray.png`,
-`channel_G_gray.png` i `channel_B_gray.png`.
+Kanał H przedstawiono jako odcienie z nasyceniem pochodzącym z obrazu
+i pełną jasnością. Dzięki temu piksele o zerowym nasyceniu nie otrzymują
+sztucznego, widocznego odcienia. Kanały S i V są pokazane jako mapy
+w skali szarości. Nie zmienia to danych macierzy używanych w analizie;
+surowe płaszczyzny HSV zapisano również jako `channel_H_gray.png`,
+`channel_S_gray.png` i `channel_V_gray.png`.
 
-Kanały są analizowane niezależnie. Dla każdej macierzy $A$ obliczono
+Kanały HSV są analizowane niezależnie. Dla każdej macierzy $A$ obliczono
 wartości osobliwe $sigma_1 >= sigma_2 >= dots >= sigma_512$ za pomocą
 `numpy.linalg.svd` z `compute_uv=False`. Wykresy wykorzystują skalę
 logarytmiczną osi wartości, aby uwidocznić również mniejsze wartości.
 
 #figure(
-  image("generated/singular_values_R.png", width: 100%),
-  caption: [Wartości osobliwe macierzy kanału R.],
+  image("generated/singular_values_H.png", width: 100%),
+  caption: [Wartości osobliwe macierzy kanału H.],
 )
 
 #figure(
-  image("generated/singular_values_G.png", width: 100%),
-  caption: [Wartości osobliwe macierzy kanału G.],
+  image("generated/singular_values_S.png", width: 100%),
+  caption: [Wartości osobliwe macierzy kanału S.],
 )
 
 #figure(
-  image("generated/singular_values_B.png", width: 100%),
-  caption: [Wartości osobliwe macierzy kanału B.],
+  image("generated/singular_values_V.png", width: 100%),
+  caption: [Wartości osobliwe macierzy kanału V.],
 )
 
 Wybrane wartości z pełnych widm:
@@ -87,9 +90,9 @@ Wybrane wartości z pełnych widm:
   inset: 5pt,
   stroke: .5pt,
   table.header([Kanał], [$sigma_1$], [$sigma_256$], [$sigma_512$]),
-  [R], [33148.3647], [134.0074], [$5.7824 times 10^(-3)$],
-  [G], [35505.8243], [134.1075], [$4.8511 times 10^(-2)$],
-  [B], [39768.6469], [134.4204], [$1.1162 times 10^(-2)$],
+  [H], [67717.1584], [88.5987], [$2.7883 times 10^(-2)$],
+  [S], [28932.8252], [269.6750], [$1.1852 times 10^(-1)$],
+  [V], [39817.5104], [134.5035], [$5.9770 times 10^(-3)$],
 )
 
 = Opis algorytmu
