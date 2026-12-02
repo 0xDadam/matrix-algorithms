@@ -12,6 +12,7 @@ dependencies = [
     "numba>=0.68.0",
     "numpy>=2.5.4",
     "pandas>=3.1.0",
+    "pillow>=10.0.0",
 ]
 
 [project.scripts]
