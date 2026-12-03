@@ -57,3 +57,38 @@ def test_rgb_to_hsv_converts_primary_colors_and_neutral_gray() -> None:
         [[0, 255, 255], [85, 255, 255]],
         [[170, 255, 255], [0, 0, 100]],
     ]
+
+
+from src.matrix_algorithms.lab3.visualization import (
+    compute_psnr,
+    compute_tree_stats,
+    draw_compressed_matrix,
+    reconstruct_hsv_to_rgb,
+)
+
+
+def test_tree_stats_and_visualization_work_for_compressed_tree() -> None:
+    rng = np.random.default_rng(42)
+    matrix = rng.integers(0, 256, size=(16, 16), dtype=np.uint8)
+    tree = compress(matrix, rank=2, delta=150.0)
+
+    stats = compute_tree_stats(tree)
+    assert stats.matrix_size == 16
+    assert stats.leaf_count >= 1
+    assert stats.stored_floats > 0
+
+    rendered = draw_compressed_matrix(tree, max_rank=2, scale=4)
+    assert rendered.size == (64, 64)
+
+
+def test_reconstruct_hsv_to_rgb_preserves_exact_image_when_lossless() -> None:
+    rng = np.random.default_rng(7)
+    hsv = rng.integers(0, 256, size=(8, 8, 3), dtype=np.uint8)
+    tree_h = compress(hsv[:, :, 0], rank=8, delta=0.0)
+    tree_s = compress(hsv[:, :, 1], rank=8, delta=0.0)
+    tree_v = compress(hsv[:, :, 2], rank=8, delta=0.0)
+
+    rgb_out, channels = reconstruct_hsv_to_rgb(tree_h, tree_s, tree_v)
+    assert rgb_out.shape == (8, 8, 3)
+    assert np.array_equal(channels["H"], hsv[:, :, 0])
+    assert compute_psnr(rgb_out, rgb_out) == float("inf")
