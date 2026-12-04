@@ -107,11 +107,25 @@ def run_all_experiments(image_path: Path, output_dir: Path) -> None:
             preview = render_channel_preview(channel_name, reconstructed_channels)
             preview.save(exp_dir / f"reconstructed_{channel_name}.png")
 
-        total_raw = sum(stats_by_channel[ch].raw_elements for ch, _ in CHANNELS)
-        total_stored = sum(stats_by_channel[ch].stored_floats for ch, _ in CHANNELS)
+        total_raw_uint8_bytes = sum(stats_by_channel[ch].raw_uint8_bytes for ch, _ in CHANNELS)
+        total_raw_float64_bytes = sum(stats_by_channel[ch].raw_float64_bytes for ch, _ in CHANNELS)
+        total_stored_floats = sum(stats_by_channel[ch].stored_floats for ch, _ in CHANNELS)
+        total_stored_bytes = sum(stats_by_channel[ch].stored_bytes for ch, _ in CHANNELS)
         total_leaves = sum(stats_by_channel[ch].leaf_count for ch, _ in CHANNELS)
-        cr_total = total_raw / total_stored if total_stored > 0 else float("inf")
-        saving_pct = (1.0 - total_stored / total_raw) * 100.0
+        total_zero_leaves = sum(stats_by_channel[ch].zero_leaf_count for ch, _ in CHANNELS)
+
+        cr_float64 = (
+            total_raw_float64_bytes / total_stored_bytes
+            if total_stored_bytes > 0
+            else float("inf")
+        )
+        saving_float64_pct = (1.0 - total_stored_bytes / total_raw_float64_bytes) * 100.0
+        cr_uint8 = (
+            total_raw_uint8_bytes / total_stored_bytes
+            if total_stored_bytes > 0
+            else float("inf")
+        )
+        saving_uint8_pct = (1.0 - total_stored_bytes / total_raw_uint8_bytes) * 100.0
         psnr_rgb = compute_psnr(rgb_original, reconstructed_rgb)
         rmse_rgb = compute_rmse(rgb_original, reconstructed_rgb)
 
@@ -126,21 +140,27 @@ def run_all_experiments(image_path: Path, output_dir: Path) -> None:
             "leaves_S": stats_by_channel["S"].leaf_count,
             "leaves_V": stats_by_channel["V"].leaf_count,
             "total_leaves": total_leaves,
-            "stored_floats_H": stats_by_channel["H"].stored_floats,
-            "stored_floats_S": stats_by_channel["S"].stored_floats,
-            "stored_floats_V": stats_by_channel["V"].stored_floats,
-            "total_stored_floats": total_stored,
-            "raw_elements": total_raw,
-            "compression_ratio": f"{cr_total:.2f}",
-            "space_saving_pct": f"{saving_pct:.2f}",
+            "zero_leaves": total_zero_leaves,
+            "stored_bytes_H": stats_by_channel["H"].stored_bytes,
+            "stored_bytes_S": stats_by_channel["S"].stored_bytes,
+            "stored_bytes_V": stats_by_channel["V"].stored_bytes,
+            "total_stored_bytes": total_stored_bytes,
+            "raw_uint8_bytes": total_raw_uint8_bytes,
+            "raw_float64_bytes": total_raw_float64_bytes,
+            "total_stored_floats": total_stored_floats,
+            "cr_vs_uint8": f"{cr_uint8:.2f}",
+            "saving_vs_uint8_pct": f"{saving_uint8_pct:.2f}",
+            "cr_vs_float64": f"{cr_float64:.2f}",
+            "saving_vs_float64_pct": f"{saving_float64_pct:.2f}",
             "psnr_rgb_db": f"{psnr_rgb:.2f}",
             "rmse_rgb": f"{rmse_rgb:.2f}",
         }
         summary_rows.append(row)
         print(
-            f"[{spec.slug:<16}] leaves={total_leaves:<6} "
-            f"floats={total_stored:<7}/{total_raw} "
-            f"CR={cr_total:>5.2f}x ({saving_pct:>6.2f}%) "
+            f"[{spec.slug:<16}] leaves={total_leaves:<6} (zero={total_zero_leaves:<4}) "
+            f"bytes={total_stored_bytes:<9} "
+            f"CR(f64)={cr_float64:>6.2f}x ({saving_float64_pct:>6.2f}%) "
+            f"CR(u8)={cr_uint8:>5.2f}x ({saving_uint8_pct:>7.2f}%) "
             f"PSNR={psnr_rgb:>5.2f} dB"
         )
 
@@ -165,4 +185,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-    

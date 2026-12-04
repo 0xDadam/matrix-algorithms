@@ -103,7 +103,7 @@ def save_singular_value_plots(
         "w", newline="", encoding="utf-8"
     ) as csv_file:
         writer = csv.writer(csv_file)
-        writer.writerow(("index", "R", "G", "B"))
+        writer.writerow(("index", "H", "S", "V"))
         for index in range(IMAGE_SIZE):
             writer.writerow(
                 (index + 1, *(spectra[channel][index] for channel, _ in CHANNELS))

@@ -92,3 +92,39 @@ def test_reconstruct_hsv_to_rgb_preserves_exact_image_when_lossless() -> None:
     assert rgb_out.shape == (8, 8, 3)
     assert np.array_equal(channels["H"], hsv[:, :, 0])
     assert compute_psnr(rgb_out, rgb_out) == float("inf")
+
+
+def test_compress_stores_zero_matrix_as_zero_byte_leaf() -> None:
+    matrix = np.zeros((32, 32), dtype=np.float64)
+
+    tree = compress(matrix, rank=4, delta=1e-6)
+
+    assert tree.is_leaf
+    assert tree.is_zero_leaf
+    assert tree.rank == 0
+    assert tree.nbytes == 0
+    assert np.array_equal(tree.reconstruct(), matrix)
+
+    stats = compute_tree_stats(tree)
+    assert stats.zero_leaf_count == 1
+    assert stats.stored_bytes == 0
+
+
+def test_truncated_svd_accurately_compresses_large_low_rank_matrix() -> None:
+    rng = np.random.default_rng(123)
+    left = rng.standard_normal((64, 3))
+    right = rng.standard_normal((3, 64))
+    matrix = left @ right
+
+    tree = compress(matrix, rank=3, delta=1e-8)
+
+    assert tree.is_leaf
+    assert tree.rank == 3
+    assert tree.nbytes == 3 * (64 + 64) * 8
+    assert np.allclose(tree.reconstruct(), matrix, atol=1e-8)
+
+    stats = compute_tree_stats(tree)
+    assert stats.stored_bytes == 3 * (64 + 64) * 8
+    assert stats.raw_uint8_bytes == 64 * 64
+    assert stats.raw_float64_bytes == 64 * 64 * 8
+    assert np.isclose(stats.byte_compression_ratio_vs_uint8, (64 * 64) / stats.stored_bytes)
