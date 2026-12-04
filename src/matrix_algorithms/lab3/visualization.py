@@ -119,13 +119,7 @@ def draw_compressed_matrix(
     scale: int = 1,
     show_svd_strips: bool = True,
 ) -> Image.Image:
-    """Rysuje strukturę blokową H-macierzy (quadtree).
-
-    Każdy niezerowy liść przedstawiany jest z czarnymi paskami SVD wzdłuż lewej
-    (U) i górnej (Sigma * V^T) krawędzi o grubości proporcjonalnej do jego rangi.
-    Bloki zerowe (rank = 0) wyróżnione są jasnoszarym wypełnieniem.
-    """
-    _ = max_rank  # zachowane dla zgodności API
+    _ = max_rank
     size = root.shape[0]
     canvas_size = size * scale
     image = Image.new("RGB", (canvas_size, canvas_size), color=(255, 255, 255))
@@ -156,20 +150,26 @@ def draw_compressed_matrix(
         block_px = min(w * scale, h * scale)
 
         if rank == 0:
-            draw.rectangle(
-                [x0, y0, x1, y1],
-                fill=(242, 242, 242),
-                outline=(120, 120, 120),
-                width=1,
-            )
+            if block_px >= 3:
+                draw.rectangle(
+                    [x0, y0, x1, y1],
+                    fill=(235, 235, 235),
+                    outline=(140, 140, 140),
+                    width=1,
+                )
+            else:
+                draw.rectangle([x0, y0, x1, y1], fill=(220, 220, 220))
             continue
 
-        if show_svd_strips and block_px >= 4:
-            strip = min(max(2, rank * scale), max(2, block_px // 2))
+        if show_svd_strips and block_px >= 6:
+            strip = min(max(1, rank * scale), max(1, block_px // 3))
             draw.rectangle([x0, y0, x0 + strip - 1, y1], fill=(25, 25, 25))
             draw.rectangle([x0, y0, x1, y0 + strip - 1], fill=(25, 25, 25))
 
-        draw.rectangle([x0, y0, x1, y1], outline=(0, 0, 0), width=1)
+        if block_px >= 3:
+            draw.rectangle([x0, y0, x1, y1], outline=(0, 0, 0), width=1)
+        else:
+            draw.rectangle([x0, y0, x1, y1], outline=(110, 110, 110), width=1)
 
     if output_path is not None:
         output_path.parent.mkdir(parents=True, exist_ok=True)
